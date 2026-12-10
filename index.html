@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Scanner</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+  body {
+    min-height:100vh;
+    background: radial-gradient(circle at 50% 0%, #12314a, #0a1621 60%);
+    color:#e6f1ff; padding:20px 15px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+  .header { display:flex; align-items:center; gap:10px; margin-bottom:20px; }
+  .logo {
+    width:38px; height:38px; border-radius:10px;
+    background:linear-gradient(135deg,#00e5ff,#0077ff);
+    display:flex; align-items:center; justify-content:center; font-size:20px;
+  }
+  .header h1 { font-size:1.15rem; font-weight:700; }
+  .header p  { font-size:.72rem; color:#7fa5c0; }
+  .header .free {
+    display:inline-block; margin-top:4px; font-size:.62rem; font-weight:800;
+    color:#00131f; background:#4ade80; padding:2px 8px; border-radius:6px;
+    letter-spacing:.5px;
+  }
+
+  .radar {
+    position:relative; width:200px; height:200px; margin:10px 0 25px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring { position:absolute; border:2px solid rgba(0,229,255,.25); border-radius:50%; width:100%; height:100%; }
+  .ring.r2 { width:70%; height:70%; }
+  .ring.r3 { width:40%; height:40%; }
+  .sweep {
+    position:absolute; width:100%; height:100%; border-radius:50%;
+    background: conic-gradient(from 0deg, rgba(0,229,255,.45), transparent 70%);
+    animation: spin 2s linear infinite; display:none;
+  }
+  .radar.scanning .sweep { display:block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .radar .icon { font-size:42px; z-index:2; }
+
+  .btn {
+    background:linear-gradient(135deg,#00e5ff,#0077ff); color:#00131f;
+    border:none; padding:16px 55px; border-radius:14px;
+    font-size:1.05rem; font-weight:800; cursor:pointer;
+    box-shadow:0 8px 24px rgba(0,150,255,.35); transition:.15s;
+    letter-spacing:.3px;
+  }
+  .btn:active { transform:scale(.96); }
+  .btn:disabled { background:#2c4256; color:#7fa5c0; box-shadow:none; cursor:not-allowed; }
+
+  .progress-wrap { width:100%; max-width:380px; margin-top:22px; display:none; }
+  .progress-wrap.active { display:block; }
+  .progress-top {
+    display:flex; justify-content:space-between; font-size:.78rem;
+    color:#7fa5c0; margin-bottom:6px;
+  }
+  .progress { width:100%; height:10px; background:#132a3d; border-radius:10px; overflow:hidden; }
+  .progress > div {
+    height:100%; width:0%;
+    background:linear-gradient(90deg,#00e5ff,#0077ff);
+    transition: width .3s linear;
+  }
+
+  .status { margin-top:16px; font-size:.82rem; color:#7fa5c0; text-align:center; }
+
+  /* ===== Splash Screen ===== */
+  .splash {
+    position:fixed; inset:0; z-index:1000;
+    background: radial-gradient(circle at 50% 30%, #12314a, #0a1621 70%);
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    transition: opacity .6s ease, visibility .6s ease;
+  }
+  .splash.hide { opacity:0; visibility:hidden; }
+  .splash .slogo {
+    width:90px; height:90px; border-radius:24px;
+    background:linear-gradient(135deg,#00e5ff,#0077ff);
+    display:flex; align-items:center; justify-content:center; font-size:48px;
+    box-shadow:0 0 40px rgba(0,180,255,.5);
+    animation: pulse 1.4s infinite alternate;
+  }
+  @keyframes pulse {
+    from { transform: scale(1); box-shadow:0 0 25px rgba(0,180,255,.4); }
+    to   { transform: scale(1.08); box-shadow:0 0 55px rgba(0,200,255,.8); }
+  }
+  .splash .sname {
+    margin-top:22px; font-size:1.7rem; font-weight:900; letter-spacing:.5px;
+    background:linear-gradient(90deg,#00e5ff,#7fd8ff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .splash .stag {
+    margin-top:6px; font-size:.8rem; color:#7fa5c0;
+  }
+  .splash .sload {
+    margin-top:30px; width:140px; height:4px; background:#132a3d; border-radius:10px; overflow:hidden;
+  }
+  .splash .sload > div {
+    height:100%; width:0%; background:linear-gradient(90deg,#00e5ff,#0077ff);
+    animation: loading 1.8s ease forwards;
+  }
+  @keyframes loading { to { width:100%; } }
+</style>
+</head>
+<body>
+
+  <!-- Splash Screen -->
+  <div class="splash" id="splash">
+    <div class="slogo">📶</div>
+    <div class="sname">WiFi Scanner</div>
+    <div class="stag">Memuat aplikasi…</div>
+    <div class="sload"><div></div></div>
+  </div>
+
+  <div class="header">
+    <div class="logo">📶</div>
+    <div>
+      <h1>WiFi Scanner Pro</h1>
+      <p>Deteksi jaringan sekitar &amp; dapatkan sandinya</p>
+      <span class="free">FREE 1 BULAN</span>
+    </div>
+  </div>
+
+  <div class="radar" id="radar">
+    <div class="ring"></div>
+    <div class="ring r2"></div>
+    <div class="ring r3"></div>
+    <div class="sweep"></div>
+    <div class="icon">📡</div>
+  </div>
+
+  <button class="btn" id="scanBtn">MULAI SCAN</button>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-top">
+      <span>Memindai jaringan…</span>
+      <span id="pctText">0%</span>
+    </div>
+    <div class="progress"><div id="bar"></div></div>
+  </div>
+
+  <div class="status" id="status">Tekan tombol untuk memindai…</div>
+
+  <!-- Overlay Prank -->
+  <div class="prank-overlay" id="prankOverlay" style="position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px;">
+    <div style="font-size:70px;animation:bounce .6s infinite alternate;">🤣</div>
+    <div style="font-size:2rem;font-weight:900;margin-top:15px;color:#ff3b5c;text-shadow:0 0 20px rgba(255,59,92,.8);animation:shake .4s infinite;line-height:1.2;">SELAMAT!<br>ANDA KENA PRANK</div>
+    <div style="margin-top:18px;font-size:1rem;color:#ffe066;font-weight:700;max-width:330px;line-height:1.5;">Gak ada WiFi yang dibajak kok 😜<br>Kamu cuma habis buang waktu 5 menit buat nungguin progress bar!</div>
+    <div style="margin-top:14px;font-size:.8rem;color:#9fb3c8;max-width:330px;line-height:1.5;">Makanya jangan gampang percaya sama aplikasi "bajak WiFi" ya, wkwk 😆</div>
+  </div>
+
+<style>
+  @keyframes bounce { from { transform: translateY(0) scale(1); } to { transform: translateY(-18px) scale(1.1); } }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .prank-overlay.show { display:flex !important; }
+</style>
+
+<audio id="prankAudio" loop preload="auto">
+  <source src="https://gastric-coral-t6lgbwky.edgeone.dev" type="audio/mpeg">
+</audio>
+
+<script>
+  const btn         = document.getElementById('scanBtn');
+  const statusEl    = document.getElementById('status');
+  const radar       = document.getElementById('radar');
+  const progressWrap= document.getElementById('progressWrap');
+  const bar         = document.getElementById('bar');
+  const pctText     = document.getElementById('pctText');
+  const audio       = document.getElementById('prankAudio');
+  const overlay     = document.getElementById('prankOverlay');
+  const splash      = document.getElementById('splash');
+
+  let scanning = false;
+  let audioStarted = false;
+
+  const TOTAL_DURATION = 5 * 60 * 1000; // ~5 menit
+
+  // Sembunyikan splash setelah ~2 detik
+  window.addEventListener('load', () => {
+    setTimeout(() => splash.classList.add('hide'), 2000);
+  });
+
+  btn.addEventListener('click', () => {
+    if (scanning) return;
+    scanning = true;
+
+    btn.disabled = true;
+    btn.textContent = "MEMINDAI…";
+    radar.classList.add('scanning');
+    statusEl.textContent = "Memindai jaringan di sekitar…";
+    progressWrap.classList.add('active');
+    bar.style.width = "0%";
+    pctText.textContent = "0%";
+
+    const startTime = Date.now();
+    let displayedPct = 0;
+
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const ratio = Math.min(elapsed / TOTAL_DURATION, 1);
+      const eased = ratio * ratio * (3 - 2 * ratio);
+      let targetPct = Math.floor(eased * 100);
+
+      if (targetPct > 5 && targetPct < 95 && Math.random() < 0.15) {
+        targetPct = displayedPct;
+      }
+
+      if (targetPct > displayedPct) displayedPct = targetPct;
+
+      if (ratio >= 1) {
+        clearInterval(timer);
+        displayedPct = 100;
+        bar.style.width = "100%";
+        pctText.textContent = "100%";
+        radar.classList.remove('scanning');
+        statusEl.textContent = "✅ Scan selesai";
+        btn.textContent = "SCAN ULANG";
+        btn.disabled = false;
+        scanning = false;
+
+        startAudioLoop();
+        showPrank();
+      } else {
+        bar.style.width = displayedPct + "%";
+        pctText.textContent = displayedPct + "%";
+      }
+    }, 500);
+  });
+
+  function startAudioLoop() {
+    audio.volume = 1.0;
+    audio.loop = true;
+    if (!audioStarted) {
+      audio.currentTime = 0;
+      audioStarted = true;
+    }
+    audio.play().catch(err => {
+      console.warn("Audio diblokir:", err);
+      statusEl.textContent = "⚠️ Tekan tombol sekali lagi";
+    });
+  }
+
+  function showPrank() {
+    overlay.classList.add('show');
+  }
+
+  overlay.addEventListener('click', (e) => e.stopPropagation());
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && audioStarted && audio.paused) {
+      audio.play().catch(()=>{});
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    audio.pause();
+  });
+</script>
+</body>
+</html>
